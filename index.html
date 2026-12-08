@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trampolim para Ovos - Roblox Web Edition</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+        body {
+            background-color: #12121e;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        #game-wrapper {
+            display: flex;
+            gap: 20px;
+            background: #232336;
+            padding: 20px;
+            border-radius: 18px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.7);
+            border: 3px solid #383854;
+        }
+        canvas {
+            border-radius: 12px;
+            border: 4px solid #47476b;
+            background: #87CEEB;
+        }
+        #ui-panel {
+            width: 340px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .card {
+            background: #2e2e46;
+            padding: 14px;
+            border-radius: 12px;
+            border: 2px solid #424263;
+        }
+        h1 {
+            font-size: 1.4rem;
+            text-align: center;
+            color: #facc15;
+            text-shadow: 2px 2px 0px #000;
+            letter-spacing: 0.5px;
+        }
+        .subtitle {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #a5b4fc;
+            margin-top: 2px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        .stat-box {
+            background: #1f1f30;
+            padding: 8px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .money { color: #4ade80; }
+        .wins { color: #f472b6; }
+        .jump-stat { color: #38bdf8; }
+        .rebirth-stat { color: #c084fc; }
+
+        button {
+            width: 100%;
+            padding: 11px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+            color: white;
+            text-shadow: 1px 1px 0 #000;
+        }
+        button:hover:not(:disabled) { filter: brightness(1.1); }
+        button:active:not(:disabled) { transform: scale(0.97); }
+        button:disabled {
+            background: #52526e !important;
+            box-shadow: 0 4px 0 #36364a !important;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        #btn-jump {
+            background: #22c55e;
+            box-shadow: 0 4px 0 #15803d;
+            font-size: 1.15rem;
+        }
+        #btn-upgrade {
+            background: #3b82f6;
+            box-shadow: 0 4px 0 #1d4ed8;
+            margin-bottom: 8px;
+        }
+        #btn-rebirth {
+            background: #a855f7;
+            box-shadow: 0 4px 0 #7e22ce;
+        }
+
+        #egg-slot {
+            text-align: center;
+            min-height: 75px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 14px;
+            background: #181826;
+            border-radius: 7px;
+            overflow: hidden;
+            border: 1px solid #555;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #facc15, #f97316);
+            transition: width 0.1s linear;
+        }
+
+        .pets-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 6px;
+        }
+        #pets-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .pet-item {
+            background: #1f1f30;
+            padding: 6px 4px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 0.78rem;
+            border: 1px solid #4a4a6a;
+            position: relative;
+        }
+        .pet-item.equipped {
+            border: 2px solid #4ade80;
+            background: #1e3a2f;
+        }
+        .pet-emoji { font-size: 1.4rem; display: block; }
+        .rarity-tag { font-size: 0.65rem; font-weight: bold; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <canvas id="gameCanvas" width="420" height="620"></canvas>
+
+    <div id="ui-panel">
+        <div class="card">
+            <h1>🦘 Trampolim para Ovos</h1>
+            <p class="subtitle">Pule alto, colete ovos raros e renasça!</p>
+        </div>
+
+        <div class="card stats-grid">
+            <div class="stat-box money">💰 $<span id="money-display">0</span></div>
+            <div class="stat-box wins">🏆 Troféus: <span id="wins-display">0</span></div>
+            <div class="stat-box jump-stat">👟 Trampolim Nv.<span id="jump-display">1</span></div>
+            <div class="stat-box rebirth-stat">🔄 Renascer: <span id="rebirth-display">0</span>x</div>
+        </div>
+
+        <div class="card">
+            <button id="btn-jump">PULAR NO TRAMPOLIM! (Espaço)</button>
+            <p class="subtitle" style="margin-top: 6px;">Use ⬅️ ➡️ ou A / D no ar | Caia no trampolim para quicar!</p>
+        </div>
+
+        <div class="card">
+            <button id="btn-upgrade">⬆️ Melhorar Trampolim ($<span id="upgrade-cost">15</span>)</button>
+            <button id="btn-rebirth">🔄 Renascer (Req: Nv.<span id="rebirth-req">10</span>) [+50% Renda]</button>
+        </div>
+
+        <div class="card" id="egg-slot">
+            <span id="egg-status" style="font-size: 0.9rem;">Encoste em um ovo no ar para chocar!</span>
+            <div class="progress-bar" id="egg-bar-container" style="display: none;">
+                <div class="progress-fill" id="egg-progress"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="pets-header">
+                <span>🐾 Melhores Pets (Top 3 Equipados)</span>
+                <span class="money">+$<span id="income-display">0</span>/s</span>
+            </div>
+            <div id="pets-grid"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Estado do Jogo
+    let money = 0;
+    let wins = 0;
+    let jumpLevel = 1;
+    let upgradeCost = 15;
+    let rebirths = 0;
+    let rebirthReq = 10;
+    let cameraY = 0;
+    let trampolineSquash = 0;
+
+    // Jogador (Avatar estilo Roblox)
+    const player = {
+        x: 192,
+        y: 520,
+        width: 36,
+        height: 48,
+        vx: 0,
+        vy: 0,
+        grounded: true,
+        combo: 0
+    };
+
+    const trampoline = { x: 140, y: 560, width: 140, height: 16 };
+
+    // Controles
+    const keys = {};
+    window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            e.preventDefault();
+            triggerJump();
+        }
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    // Nuvens decorativas
+    const clouds = [
+        { x: 50, y: 300, w: 90 }, { x: 280, y: 150, w: 110 },
+        { x: 80, y: -100, w: 120 }, { x: 260, y: -350, w: 100 },
+        { x: 120, y: -650, w: 130 }, { x: 240, y: -950, w: 110 }
+    ];
+
+    // Ovos espalhados nas alturas
+    const eggsOnMap = [
+        { id: 1, name: "Ovo Básico", y: 360, x: 195, color: "#f8fafc", hatchTime: 2.5, pets: [
+            { name: "Cão", emoji: "🐶", income: 3, rarity: "Comum", color: "#94a3b8" },
+            { name: "Gato", emoji: "🐱", income: 5, rarity: "Comum", color: "#94a3b8" },
+            { name: "Coelho", emoji: "🐰", income: 10, rarity: "Raro", color: "#38bdf8" }
+        ]},
+        { id: 2, name: "Ovo Selva", y: 40, x: 90, color: "#4ade80", hatchTime: 4, pets: [
+            { name: "Sapo", emoji: "🐸", income: 22, rarity: "Comum", color: "#94a3b8" },
+            { name: "Raposa", emoji: "🦊", income: 35, rarity: "Raro", color: "#38bdf8" },
+            { name: "Tigre", emoji: "🐯", income: 65, rarity: "Épico", color: "#c084fc" }
+        ]},
+        { id: 3, name: "Ovo Magma", y: -350, x: 300, color: "#f87171", hatchTime: 6, pets: [
+            { name: "Lagarto", emoji: "🦎", income: 140, rarity: "Raro", color: "#38bdf8" },
+            { name: "Fênix", emoji: "🦅", income: 240, rarity: "Épico", color: "#c084fc" },
+            { name: "Dragão", emoji: "🐉", income: 450, rarity: "Lendário", color: "#facc15" }
+        ]},
+        { id: 4, name: "Ovo Galáxia", y: -800, x: 195, color: "#a855f7", hatchTime: 8, pets: [
+            { name: "Alien", emoji: "👽", income: 900, rarity: "Épico", color: "#c084fc" },
+            { name: "Robô", emoji: "🤖", income: 1600, rarity: "Lendário", color: "#facc15" },
+            { name: "Unicórnio", emoji: "🦄", income: 3000, rarity: "Mítico", color: "#f43f5e" }
+        ]}
+    ];
+
+    // Troféu no topo (Linha de chegada)
+    const trophy = { x: 185, y: -1250, radius: 28 };
+
+    let currentEgg = null;
+    let eggTimer = 0;
+    let myPets = [];
+    let floatingTexts = [];
+
+    // Botões UI
+    document.getElementById('btn-jump').addEventListener('click', triggerJump);
+    
+    document.getElementById('btn-upgrade').addEventListener('click', () => {
+        if (money >= upgradeCost) {
+            money -= upgradeCost;
+            jumpLevel++;
+            upgradeCost = Math.floor(upgradeCost * 1.65);
+            spawnFloatingText(`Trampolim Nv.${jumpLevel}!`, player.x, player.y - 20, "#38bdf8");
+            updateUI();
+        }
+    });
+
+    document.getElementById('btn-rebirth').addEventListener('click', () => {
+        if (jumpLevel >= rebirthReq) {
+            rebirths++;
+            money = 0;
+            jumpLevel = 1;
+            upgradeCost = 15;
+            rebirthReq += 5;
+            player.y = 520;
+            player.vy = 0;
+            player.grounded = true;
+            spawnFloatingText(`RENASCEU! (${rebirths}x)`, player.x - 20, player.y - 30, "#c084fc");
+            updateUI();
+        }
+    });
+
+    function triggerJump() {
+        if (player.grounded) {
+            player.combo = 1;
+            launchFromTrampoline(1);
+        }
+    }
+
+    function launchFromTrampoline(multiplier) {
+        const basePower = 11 + jumpLevel * 3.4;
+        player.vy = -(basePower * multiplier);
+        player.grounded = false;
+        trampolineSquash = 10;
+    }
+
+    function spawnFloatingText(text, x, y, color) {
+        floatingTexts.push({ text, x, y, color, alpha: 1 });
+    }
+
+    function getIncomePerSecond() {
+        // Equipa automaticamente os 3 melhores pets
+        const sorted = [...myPets].sort((a, b) => b.income - a.income);
+        const top3 = sorted.slice(0, 3);
+        const baseIncome = top3.reduce((sum, p) => sum + p.income, 0);
+        const rebirthMultiplier = 1 + (rebirths * 0.5);
+        return Math.floor(baseIncome * rebirthMultiplier);
+    }
+
+    // Renda passiva dos Pets
+    setInterval(() => {
+        const inc = getIncomePerSecond();
+        if (inc > 0) {
+            money += inc;
+            updateUI();
+        }
+    }, 1000);
+
+    // Incubadora de Ovos
+    setInterval(() => {
+        if (currentEgg) {
+            eggTimer += 0.1;
+            const pct = Math.min(100, (eggTimer / currentEgg.hatchTime) * 100);
+            document.getElementById('egg-progress').style.width = pct + '%';
+
+            if (eggTimer >= currentEgg.hatchTime) {
+                hatchEgg();
+            }
+        }
+    }, 100);
+
+    function hatchEgg() {
+        const pool = currentEgg.pets;
+        // Chance ponderada: 60% primeiro, 30% segundo, 10% terceiro
+        const roll = Math.random();
+        let chosen = pool[0];
+        if (roll > 0.90) chosen = pool[2];
+        else if (roll > 0.60) chosen = pool[1];
+
+        myPets.push({ ...chosen, id: Date.now() + Math.random() });
+        
+        currentEgg = null;
+        eggTimer = 0;
+        document.getElementById('egg-status').innerHTML = `Chocou: <b>${chosen.emoji} ${chosen.name}</b> (${chosen.rarity})!`;
+        document.getElementById('egg-bar-container').style.display = 'none';
+        renderPets();
+        updateUI();
+    }
+
+    function renderPets() {
+        const grid = document.getElementById('pets-grid');
+        grid.innerHTML = '';
+        
+        // Ordena do mais forte para o mais fraco
+        const sorted = [...myPets].sort((a, b) => b.income - a.income);
+        
+        sorted.forEach((pet, index) => {
+            const isEquipped = index < 3;
+            const div = document.createElement('div');
+            div.className = `pet-item ${isEquipped ? 'equipped' : ''}`;
+            div.innerHTML = `
+                <span class="rarity-tag" style="color:${pet.color}">${isEquipped ? '★ EQUIPADO' : pet.rarity}</span>
+                <span class="pet-emoji">${pet.emoji}</span>
+                <b>$${pet.income}/s</b>
+            `;
+            grid.appendChild(div);
+        });
+    }
+
+    function updateUI() {
+        document.getElementById('money-display').innerText = money.toLocaleString('pt-BR');
+        document.getElementById('wins-display').innerText = wins;
+        document.getElementById('jump-display').innerText = jumpLevel;
+        document.getElementById('rebirth-display').innerText = rebirths;
+        document.getElementById('upgrade-cost').innerText = upgradeCost.toLocaleString('pt-BR');
+        document.getElementById('rebirth-req').innerText = rebirthReq;
+        
+        document.getElementById('btn-upgrade').disabled = money < upgradeCost;
+        document.getElementById('btn-rebirth').disabled = jumpLevel < rebirthReq;
+        document.getElementById('income-display').innerText = getIncomePerSecond().toLocaleString('pt-BR');
+    }
+
+    function updatePhysics() {
+        // Movimento horizontal no ar
+        if (!player.grounded) {
+            if (keys['ArrowLeft'] || keys['KeyA']) player.vx = -6;
+            else if (keys['ArrowRight'] || keys['KeyD']) player.vx = 6;
+            else player.vx *= 0.92;
+        } else {
+            player.vx = 0;
+        }
+
+        player.x += player.vx;
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+        // Gravidade
+        player.y += player.vy;
+        if (!player.grounded) {
+            player.vy += 0.48;
+        }
+
+        // Colisão com o Trampolim (Quique automático!)
+        if (player.vy > 0 && player.y + player.height >= trampoline.y && player.y + player.height <= trampoline.y + 25) {
+            const playerCenter = player.x + player.width / 2;
+            if (playerCenter >= trampoline.x && playerCenter <= trampoline.x + trampoline.width) {
+                player.y = trampoline.y - player.height;
+                player.combo = Math.min(1.5, player.combo + 0.12); // Bônus de impulso ao quicar no meio!
+                launchFromTrampoline(player.combo);
+                
+                // Ganha um trocado por quicar
+                const bounceCash = Math.max(1, Math.floor(jumpLevel * (1 + rebirths * 0.5)));
+                money += bounceCash;
+                spawnFloatingText(`+$${bounceCash}`, player.x, player.y, "#4ade80");
+                updateUI();
+            }
+        }
+
+        // Colisão com o chão normal (fora do trampolim)
+        if (player.y >= 520) {
+            player.y = 520;
+            player.vy = 0;
+            player.grounded = true;
+            player.combo = 0;
+        }
+
+        if (trampolineSquash > 0) trampolineSquash -= 0.8;
+
+        // Câmera suave
+        const targetCamY = Math.min(0, player.y - 310);
+        cameraY += (targetCamY - cameraY) * 0.12;
+
+        // Coleta de Ovos
+        if (!currentEgg) {
+            eggsOnMap.forEach(egg => {
+                const dist = Math.hypot((player.x + 18) - (egg.x + 15), (player.y + 24) - (egg.y + 20));
+                if (dist < 42) {
+                    currentEgg = egg;
+                    eggTimer = 0;
+                    document.getElementById('egg-status').innerText = `Chocando ${egg.name}...`;
+                    document.getElementById('egg-bar-container').style.display = 'block';
+                    document.getElementById('egg-progress').style.width = '0%';
+                }
+            });
+        }
+
+        // Coleta do Troféu no topo
+        const trophyDist = Math.hypot((player.x + 18) - trophy.x, (player.y + 24) - trophy.y);
+        if (trophyDist < 50 && player.vy < 0) {
+            wins++;
+            const winBonus = 2500 * (rebirths + 1);
+            money += winBonus;
+            player.vy = 5; // Rebate para baixo
+            spawnFloatingText(`🏆 VITÓRIA! +$${winBonus}`, trophy.x - 50, trophy.y, "#facc15");
+            updateUI();
+        }
+
+        // Atualiza textos flutuantes
+        floatingTexts.forEach(ft => {
+            ft.y -= 1.2;
+            ft.alpha -= 0.02;
+        });
+        floatingTexts = floatingTexts.filter(ft => ft.alpha > 0);
+    }
+
+    function drawBackground() {
+        // Muda a cor do céu conforme a altura
+        const heightMeters = Math.max(0, Math.floor((520 - player.y) / 10));
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        
+        if (heightMeters < 60) {
+            grad.addColorStop(0, "#38bdf8");
+            grad.addColorStop(1, "#bae6fd");
+        } else if (heightMeters < 130) {
+            grad.addColorStop(0, "#1e1b4b");
+            grad.addColorStop(1, "#3b82f6");
+        } else {
+            grad.addColorStop(0, "#09090b");
+            grad.addColorStop(1, "#311042");
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function draw() {
+        drawBackground();
+
+        ctx.save();
+        ctx.translate(0, -cameraY);
+
+        // Nuvens
+        ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+        clouds.forEach(c => {
+            ctx.beginPath();
+            ctx.roundRect(c.x, c.y, c.w, 28, 14);
+            ctx.fill();
+        });
+
+        // Marcações de Zona
+        ctx.fillStyle = "rgba(255,255,255,0.4)";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("🌱 ZONA INICIAL", canvas.width / 2, 430);
+        ctx.fillText("🌴 ZONA SELVA (48m)", canvas.width / 2, 110);
+        ctx.fillText("🌋 ZONA MAGMA (87m)", canvas.width / 2, -280);
+        ctx.fillText("🌌 ESPAÇO SIDERAL (132m)", canvas.width / 2, -730);
+        ctx.fillText("🏆 TOPO DO MUNDO (177m)", canvas.width / 2, -1180);
+
+        // Grama / Chão
+        ctx.fillStyle = "#16a34a";
+        ctx.fillRect(0, 568, canvas.width, 60);
+        ctx.fillStyle = "#15803d";
+        ctx.fillRect(0, 568, canvas.width, 8);
+
+        // Trampolim animado
+        const squashOffset = Math.sin(trampolineSquash * 0.5) * 4;
+        // Pernas de metal
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(trampoline.x + 15, trampoline.y + 8, 8, 12);
+        ctx.fillRect(trampoline.x + trampoline.width - 23, trampoline.y + 8, 8, 12);
+        // Borda azul
+        ctx.fillStyle = "#2563eb";
+        ctx.beginPath();
+        ctx.roundRect(trampoline.x, trampoline.y + squashOffset, trampoline.width, 12, 6);
+        ctx.fill();
+        // Lona preta elástica
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(trampoline.x + 12, trampoline.y + squashOffset, trampoline.width - 24, 6);
+
+        // Ovos no mapa
+        eggsOnMap.forEach(egg => {
+            // Brilho atrás do ovo
+            ctx.fillStyle = "rgba(255,255,255,0.15)";
+            ctx.beginPath();
+            ctx.arc(egg.x + 15, egg.y + 20, 28, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Corpo do ovo
+            ctx.fillStyle = egg.color;
+            ctx.beginPath();
+            ctx.ellipse(egg.x + 15, egg.y + 20, 16, 22, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#000";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Nome do ovo
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 12px sans-serif";
+            ctx.fillText(egg.name, egg.x + 15, egg.y - 10);
+        });
+
+        // Troféu no topo
+        ctx.font = "44px sans-serif";
+        ctx.fillText("🏆", trophy.x, trophy.y + 15);
+
+        // Personagem (Noob clássico do Roblox)
+        // Cabeça
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(player.x + 8, player.y, 20, 16);
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(player.x + 8, player.y, 20, 16);
+        // Olhos e sorriso
+        ctx.fillStyle = "#000";
+        ctx.fillRect(player.x + 12, player.y + 5, 2.5, 2.5);
+        ctx.fillRect(player.x + 21, player.y + 5, 2.5, 2.5);
+        ctx.fillRect(player.x + 14, player.y + 11, 8, 2);
+
+        // Tronco azul
+        ctx.fillStyle = "#2563eb";
+        ctx.fillRect(player.x + 4, player.y + 16, 28, 18);
+        ctx.strokeRect(player.x + 4, player.y + 16, 28, 18);
+
+        // Pernas verdes
+        ctx.fillStyle = "#16a34a";
+        ctx.fillRect(player.x + 4, player.y + 34, 13, 14);
+        ctx.strokeRect(player.x + 4, player.y + 34, 13, 14);
+        ctx.fillRect(player.x + 19, player.y + 34, 13, 14);
+        ctx.strokeRect(player.x + 19, player.y + 34, 13, 14);
+
+        // Textos flutuantes (+$ e Upgrades)
+        floatingTexts.forEach(ft => {
+            ctx.globalAlpha = Math.max(0, ft.alpha);
+            ctx.fillStyle = ft.color;
+            ctx.font = "bold 15px sans-serif";
+            ctx.fillText(ft.text, ft.x + 18, ft.y);
+            ctx.globalAlpha = 1;
+        });
+
+        ctx.restore();
+
+        // HUD Superior no Canvas
+        const heightMeters = Math.max(0, Math.floor((520 - player.y) / 10));
+        ctx.fillStyle = "rgba(0,0,0,0.5)";
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 130, 34, 8);
+        ctx.fill();
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`📏 Altura: ${heightMeters}m`, 20, 32);
+    }
+
+    function gameLoop() {
+        updatePhysics();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    updateUI();
+    gameLoop();
+</script>
+</body>
+</html>
